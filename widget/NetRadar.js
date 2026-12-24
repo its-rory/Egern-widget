@@ -78,8 +78,20 @@ export default async function (ctx) {
     const b = await probe('https://grok.com/', [200, 301, 302, 307, 308, 401], t, false)();
     return b.code === 'OK' ? b : { code: 'ERR', httpStatus: a.httpStatus || b.httpStatus };
   };
-  const checkChatGPT = () => probe('https://chatgpt.com/', [200, 302, 401, 404], 4500, false)();
-  const checkClaude  = () => probe('https://api.anthropic.com/', [404, 401, 200], 4500, false)();
+  const checkChatGPT = async () => {
+    // 双路: 网页域名 chatgpt.com + API 域名 api.openai.com, 规则分流不一致时任一通即算可用
+    const a = await probe('https://chatgpt.com/', [200, 302, 401, 404], 3000, false)();
+    if (a.code === 'OK') return a;
+    const b = await probe('https://api.openai.com/v1/models', [401, 200], 3000, false)();
+    return b.code === 'OK' ? b : { code: 'ERR', httpStatus: a.httpStatus || b.httpStatus };
+  };
+  const checkClaude  = async () => {
+    // 双路: API 域名 api.anthropic.com + 网页域名 claude.ai
+    const a = await probe('https://api.anthropic.com/', [404, 401, 200], 3000, false)();
+    if (a.code === 'OK') return a;
+    const b = await probe('https://claude.ai/', [200, 301, 302, 307, 308, 401], 3000, false)();
+    return b.code === 'OK' ? b : { code: 'ERR', httpStatus: a.httpStatus || b.httpStatus };
+  };
   async function checkDisney() { const res = await ctx.http.get('https://www.disneyplus.com/', { timeout: 4500, headers: commonHeaders, followRedirect: false }).catch(() => null); return { code: (res && [200, 301, 302, 307, 308].includes(res.status)) ? 'OK' : 'ERR', httpStatus: res ? res.status : 0 }; }
   async function checkGemini() {
     const startTime = Date.now();
@@ -190,7 +202,7 @@ export default async function (ctx) {
       if (isMedium || isSmall) {
         [yt, nf, dp, sp, gpt, cl, gm, gk] = await Promise.all([
           timed(checkYouTube, 3500), timed(checkNetflix, 3500), timed(checkDisney, 4500), timed(checkSpotify, 3500),
-          timed(checkChatGPT, 4500), timed(checkClaude, 4500), timed(checkGemini, 6500), timed(checkGrok, 6500)
+          timed(checkChatGPT, 6500), timed(checkClaude, 6500), timed(checkGemini, 6500), timed(checkGrok, 6500)
         ]);
       }
 
@@ -394,7 +406,7 @@ export default async function (ctx) {
       httpGet('https://my.ippure.com/v1/info', TIMEOUT_MS),
       httpGet('https://api64.ipify.org?format=json', TIMEOUT_MS),
       timed(() => checkYouTube(TIMEOUT_MS), TIMEOUT_MS), timed(() => checkNetflix(TIMEOUT_MS), TIMEOUT_MS), timed(checkDisney, 4500), timed(() => checkSpotify(TIMEOUT_MS), TIMEOUT_MS),
-      timed(checkChatGPT, 4500), timed(checkClaude, 4500), timed(checkGemini, 6500), timed(checkGrok, 6500)
+      timed(checkChatGPT, 6500), timed(checkClaude, 6500), timed(checkGemini, 6500), timed(checkGrok, 6500)
     ]);
 
     const local = localInfo.data || {};
