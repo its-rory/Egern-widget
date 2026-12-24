@@ -86,15 +86,24 @@ export default async function (ctx) {
     try {
       const res = await ctx.http.get("https://generativelanguage.googleapis.com/v1beta/models", {
         headers: commonHeaders,
-        timeout: 4500,
+        timeout: 3000,
         followRedirect: false
       });
       const text = res && res.text ? await res.text().catch(() => '') : '';
       // 无 Key 时正常返回 400/403 (API key 相关报错); 地区不支持时 body 含 "not supported"
       const blocked = /not supported|FAILED_PRECONDITION/i.test(text || '');
       const ok = res && [200, 400, 401, 403].includes(res.status) && !blocked;
-      return { status: ok ? 'OK' : 'ERR', delay: `${Date.now() - startTime}ms`, httpStatus: res ? res.status : 0 };
-    } catch (e) { return { status: 'ERR', delay: '--', httpStatus: 0 }; }
+      if (ok) return { status: 'OK', delay: `${Date.now() - startTime}ms`, httpStatus: res.status };
+      // 双路探测: generativelanguage.googleapis.com 与 gemini.google.com 在代理规则里
+      // 可能走不同策略组 (API 域名未进 AI 组时会被判地区不支持, 但网页版能用), 再探网页版
+      const web = await probe('https://gemini.google.com/', [200, 301, 302, 307, 308], 3000, false)();
+      if (web.code === 'OK') return { status: 'OK', delay: `${Date.now() - startTime}ms`, httpStatus: web.httpStatus };
+      return { status: 'ERR', delay: '--', httpStatus: (res && res.status) || web.httpStatus };
+    } catch (e) {
+      const web = await probe('https://gemini.google.com/', [200, 301, 302, 307, 308], 3000, false)().catch(() => null);
+      if (web && web.code === 'OK') return { status: 'OK', delay: `${Date.now() - startTime}ms`, httpStatus: web.httpStatus };
+      return { status: 'ERR', delay: '--', httpStatus: web ? web.httpStatus : 0 };
+    }
   }
   const POLICY_REGION = {
     'YouTube': 'HK', 'Netflix': 'SG', 'Disney+': 'SG', 'Spotify': 'US',
@@ -181,7 +190,7 @@ export default async function (ctx) {
       if (isMedium || isSmall) {
         [yt, nf, dp, sp, gpt, cl, gm, gk] = await Promise.all([
           timed(checkYouTube, 3500), timed(checkNetflix, 3500), timed(checkDisney, 4500), timed(checkSpotify, 3500),
-          timed(checkChatGPT, 4500), timed(checkClaude, 4500), timed(checkGemini, 4500), timed(checkGrok, 6500)
+          timed(checkChatGPT, 4500), timed(checkClaude, 4500), timed(checkGemini, 6500), timed(checkGrok, 6500)
         ]);
       }
 
@@ -385,7 +394,7 @@ export default async function (ctx) {
       httpGet('https://my.ippure.com/v1/info', TIMEOUT_MS),
       httpGet('https://api64.ipify.org?format=json', TIMEOUT_MS),
       timed(() => checkYouTube(TIMEOUT_MS), TIMEOUT_MS), timed(() => checkNetflix(TIMEOUT_MS), TIMEOUT_MS), timed(checkDisney, 4500), timed(() => checkSpotify(TIMEOUT_MS), TIMEOUT_MS),
-      timed(checkChatGPT, 4500), timed(checkClaude, 4500), timed(checkGemini, 4500), timed(checkGrok, 6500)
+      timed(checkChatGPT, 4500), timed(checkClaude, 4500), timed(checkGemini, 6500), timed(checkGrok, 6500)
     ]);
 
     const local = localInfo.data || {};
