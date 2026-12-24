@@ -1,15 +1,9 @@
 # ==========================================
-# 🌐 网络雷达 (NetRadar) 小组件
-# ✨ 【功能概览】
-# - 三尺寸自适应独立排版：
-#   - 小号：极简美学布局。标题单行自适应防换行；底部独创极简版媒体与 AI 解锁状态（简称+国旗）。
-#   - 中号：清爽参数面板。时间指示器置顶右侧；完美拉大行间距提升呼吸感；精准呈现流媒体与 AI 解锁状况。
-#   - 大号：沉浸式卡片网格。物理级隔离布局，全量展示节点深层数据与 8 通道并发解锁探测图谱。
-# - 核心引擎：内网/本地/节点精准 IP 穿透识别（新增 IPv4 / v6 双栈标识）及节点风险/纯净评分探测。
-# - 智能解析：突破代理工具嵌套层级，精准获取节点协议；引入专属策略地图（POLICY_REGION）智能映射解锁国旗。
-# - 稳健防护：针对 Fallback 策略组深度调优 AI 并发熔断机制，显著提升 ChatGPT 探测成功率。
-# 🔗 引用链接: https://raw.githubusercontent.com/jnlaoshu/MySelf/master/Egern/Widget/NetRadar.js
-# ⏱️ 更新时间: 2026.08.17 09:00
+# 🌐 网络雷达 (NetRadar) 小组件 (its-rory fork)
+# 脚本已 fork 至本仓库 widget/NetRadar.js，不再引用上游 jnlaoshu/MySelf
+# 2026.12.24 修复: Grok 改探 api.x.ai (原探 grok.com 首页只认200+不跟随跳转，误判🚫)、
+#   Gemini 按响应体区分地区封锁、Disney+ 仅 2xx/3xx 算解锁、Spotify 允许跳转、
+#   节点 IP 查询 ip-api HTTP 明文改 ipwho.is HTTPS、大号组件失败时显示 HTTP 状态码
 # ==========================================
 
 name: "解锁检测"
@@ -21,7 +15,7 @@ auto_update:
 scriptings:
   - generic:
       name: 解锁检测
-      script_url: https://raw.githubusercontent.com/jnlaoshu/MySelf/refs/heads/main/Egern/Widget/NetRadar.js
+      script_url: https://raw.githubusercontent.com/its-rory/Egern-widget/main/widget/NetRadar.js
 
 widgets:
   - name: 解锁检测
