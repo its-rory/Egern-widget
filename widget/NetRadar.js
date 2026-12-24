@@ -70,7 +70,14 @@ export default async function (ctx) {
   const checkYouTube = (t = 3500) => probe('https://www.youtube.com/generate_204', [204], t)();
   const checkNetflix = (t = 3500) => probe('https://www.netflix.com/generate_204', [204, 200], t, false)();
   const checkSpotify = (t = 3500) => probe('https://open.spotify.com/', [200, 301, 302, 307, 308], t, false)();
-  const checkGrok    = (t = 4500) => probe('https://api.x.ai/v1/models', [401, 200], t, false)(); // grok.com 首页对脚本请求常 3xx/403 误判, 改探 API: 401=可达未被地区拦截
+  const checkGrok    = async (t = 3000) => {
+    // 双路探测: 先 api.x.ai (401=可达), 失败再 grok.com (接受跳转/401, 不接受 403)
+    // 两域名在代理规则里可能走不同策略组, 任一通即算可用
+    const a = await probe('https://api.x.ai/v1/models', [401, 200], t, false)();
+    if (a.code === 'OK') return a;
+    const b = await probe('https://grok.com/', [200, 301, 302, 307, 308, 401], t, false)();
+    return b.code === 'OK' ? b : { code: 'ERR', httpStatus: a.httpStatus || b.httpStatus };
+  };
   const checkChatGPT = () => probe('https://chatgpt.com/', [200, 302, 401, 404], 4500, false)();
   const checkClaude  = () => probe('https://api.anthropic.com/', [404, 401, 200], 4500, false)();
   async function checkDisney() { const res = await ctx.http.get('https://www.disneyplus.com/', { timeout: 4500, headers: commonHeaders, followRedirect: false }).catch(() => null); return { code: (res && [200, 301, 302, 307, 308].includes(res.status)) ? 'OK' : 'ERR', httpStatus: res ? res.status : 0 }; }
@@ -174,7 +181,7 @@ export default async function (ctx) {
       if (isMedium || isSmall) {
         [yt, nf, dp, sp, gpt, cl, gm, gk] = await Promise.all([
           timed(checkYouTube, 3500), timed(checkNetflix, 3500), timed(checkDisney, 4500), timed(checkSpotify, 3500),
-          timed(checkChatGPT, 4500), timed(checkClaude, 4500), timed(checkGemini, 4500), timed(checkGrok, 4500)
+          timed(checkChatGPT, 4500), timed(checkClaude, 4500), timed(checkGemini, 4500), timed(checkGrok, 6500)
         ]);
       }
 
@@ -378,7 +385,7 @@ export default async function (ctx) {
       httpGet('https://my.ippure.com/v1/info', TIMEOUT_MS),
       httpGet('https://api64.ipify.org?format=json', TIMEOUT_MS),
       timed(() => checkYouTube(TIMEOUT_MS), TIMEOUT_MS), timed(() => checkNetflix(TIMEOUT_MS), TIMEOUT_MS), timed(checkDisney, 4500), timed(() => checkSpotify(TIMEOUT_MS), TIMEOUT_MS),
-      timed(checkChatGPT, 4500), timed(checkClaude, 4500), timed(checkGemini, 4500), timed(checkGrok, 4500)
+      timed(checkChatGPT, 4500), timed(checkClaude, 4500), timed(checkGemini, 4500), timed(checkGrok, 6500)
     ]);
 
     const local = localInfo.data || {};
